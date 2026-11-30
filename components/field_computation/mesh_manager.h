@@ -45,6 +45,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <vcg/complex/algorithms/polygonal_algorithms.h>
 
 #include "fields/field_smoother.h"
+#include "hints.h"
 
 // Basic subdivision class
 template <class FaceType>
@@ -717,6 +718,10 @@ public:
         size_t remesher_iterations=15;
         ScalarType remesher_aspect_ratio=0.3;
         ScalarType remesher_termination_delta = 10000;
+        //optional soft direction hints (see hints.h)
+        std::string hints_file;
+        ScalarType hint_gain=1;
+        ScalarType hint_radius=3; //in average edge lengths
     };
 
     static void BatchProcess(MeshType &mesh,BatchParam &BPar,
@@ -766,6 +771,21 @@ public:
 //        mesh.ErodeDilate(BPar.feature_erode_dilate);
 
         MeshFieldSmoother<MeshType>::AutoSetupParam(mesh,FieldParam,BPar.SharpFactor);
+
+        //MAP SOFT HINTS ON THE FINAL (REMESHED) MESH
+        if (!BPar.hints_file.empty())
+        {
+            std::vector<FieldHintSample<double> > hs;
+            if (!LoadFieldHints(BPar.hints_file,hs))
+                std::cout<<"WARNING: cannot read hints file "<<BPar.hints_file<<std::endl;
+            else
+            {
+                vcg::tri::UpdateTopology<MeshType>::FaceFace(mesh);
+                vcg::tri::UpdateNormal<MeshType>::PerFaceNormalized(mesh);
+                FieldParam.hint_gain=BPar.hint_gain;
+                ApplyFieldHints(mesh,hs,FieldParam,(double)BPar.hint_radius);
+            }
+        }
 
         //THEN SMOOTH THE FIELD
         std::cout << "[fieldComputation] Smooth Field Computation..." << std::endl;

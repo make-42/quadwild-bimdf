@@ -114,7 +114,13 @@ class MeshFieldSmoother
             FieldParam.align_borders=true;
 //        }
 #ifndef COMISO_FIELD
+         if (!FieldParam.SoftHints.empty())
+             std::cout<<"WARNING: soft hints need a COMISO_FIELD build, ignoring them"<<std::endl;
          FieldParam.SmoothM=vcg::tri::SMNPoly;
+#else
+         //only the CoMISo smoother supports soft constraints
+         if (!FieldParam.SoftHints.empty())
+             FieldParam.SmoothM=vcg::tri::SMMiq;
 #endif
 //        std::cout<<"..Alpha.."<<FieldParam.alpha_curv<<std::endl;
 //        std::cout<<"..Smoothing.."<<std::endl;

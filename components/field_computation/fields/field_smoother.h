@@ -364,6 +364,17 @@ public:
         std::vector<std::pair<int,CoordType> > AddConstr;
         //the number of iteration in case of iterative method
         size_t IteN;
+        //soft direction hints (face index in the mesh being smoothed, direction, weight in [0,1]).
+        //Only used by the SMMiq (CoMISo) method; hard constraints always win.
+        struct SoftHint
+        {
+            int face;
+            CoordType dir;
+            ScalarType weight;
+        };
+        std::vector<SoftHint> SoftHints;
+        //global multiplier of the hint weights relative to smoothness/curvature terms
+        ScalarType hint_gain;
 
         SmoothParam()
         {
@@ -375,6 +386,7 @@ public:
             sharp_thr=0.0;
             curv_thr=0.4;
             IteN=20;
+            hint_gain=1.0;
         }
 
     };
@@ -446,7 +458,9 @@ private:
                                     int Ndir,
                                     SmoothMethod SMethod=SMNPoly,
                                     bool HardAsS=true,
-                                    ScalarType alphaSoft=0)
+                                    ScalarType alphaSoft=0,
+                                    const std::vector<typename SmoothParam::SoftHint> *Hints=NULL,
+                                    ScalarType hintGain=1)
     {
 
         assert((SMethod==SMNPoly)||(SMethod==SMMiq));
@@ -463,6 +477,51 @@ private:
         //collect soft constraints , miw only one that allows for soft constraints
         if ((alphaSoft>0)&&(SMethod==SMMiq))
             CollectSoftConstraints(mesh,SoftI,SoftD,SoftW);
+
+        //add user soft hints: they join (or override) the curvature soft constraints
+        if ((Hints!=NULL)&&(!Hints->empty())&&(SMethod==SMMiq))
+        {
+            std::vector<int> slot(mesh.face.size(),-1);
+            std::vector<int> idx;
+            std::vector<CoordType> dirs;
+            std::vector<double> ws;
+            //curvature soft constraints, scaled by alphaSoft since the solver alpha becomes 1
+            for (int i=0;i<SoftI.rows();i++)
+            {
+                slot[SoftI(i,0)]=(int)idx.size();
+                idx.push_back(SoftI(i,0));
+                dirs.push_back(CoordType(SoftD(i,0),SoftD(i,1),SoftD(i,2)));
+                ws.push_back(alphaSoft*SoftW(i,0));
+            }
+            for (size_t i=0;i<Hints->size();i++)
+            {
+                int f=(*Hints)[i].face;
+                if (mesh.face[f].IsS())continue; //hard constraint wins
+                double w=(double)hintGain*(*Hints)[i].weight;
+                if (slot[f]<0)
+                {
+                    slot[f]=(int)idx.size();
+                    idx.push_back(f);
+                    dirs.push_back((*Hints)[i].dir);
+                    ws.push_back(w);
+                }
+                else
+                {
+                    dirs[slot[f]]=(*Hints)[i].dir;
+                    ws[slot[f]]=w;
+                }
+            }
+            SoftI=Eigen::MatrixXi((int)idx.size(),1);
+            SoftD=Eigen::MatrixXd((int)idx.size(),3);
+            SoftW=Eigen::VectorXd((int)idx.size());
+            for (size_t i=0;i<idx.size();i++)
+            {
+                SoftI(i,0)=idx[i];
+                SoftD(i,0)=dirs[i].X();SoftD(i,1)=dirs[i].Y();SoftD(i,2)=dirs[i].Z();
+                SoftW(i)=ws[i];
+            }
+            alphaSoft=1;
+        }
 
         //add some hard constraints if are not present
         int numC=3;
@@ -529,7 +588,7 @@ public:
                 SelectConstraints(mesh,SParam);
                 vcg::tri::CrossField<MeshType>::PropagateFromSelF(mesh);
             }
-            SmoothDirectionsIGL(mesh,SParam.Ndir,SParam.SmoothM,true,SParam.alpha_curv);
+            SmoothDirectionsIGL(mesh,SParam.Ndir,SParam.SmoothM,true,SParam.alpha_curv,&SParam.SoftHints,SParam.hint_gain);
         }
         else
         {
