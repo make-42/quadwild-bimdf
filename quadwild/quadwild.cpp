@@ -62,7 +62,7 @@ int actual_main(int argc, char* argv[])
         std::cerr << "usage: " << argv[0]
                   << " <mesh.{obj,ply}>"
                      " [1|2|3]"
-                     " [*.sharp|*.rosy|*.txt]....\n"
+                     " [*.sharp|*.rosy|*.hints|*.txt]....\n"
                      " The 1|2|3 parameter determines after which step to stop:\n"
                      "   1: Remesh and field\n"
                      "   2: Tracing\n"
@@ -111,6 +111,13 @@ int actual_main(int argc, char* argv[])
             continue;
         }
 
+        position=pathTest.find(".hints");
+        if (position!=-1)
+        {
+            parameters.hintsFile=pathTest;
+            continue;
+        }
+
         position=pathTest.find(".txt");
         if (position!=-1)
         {
@@ -128,7 +135,7 @@ int actual_main(int argc, char* argv[])
         }
         std::cerr << "don't know what to do with optional parameter '"
                   << pathTest
-                  << "'. Please supply .sharp, .txt or .rosy files."
+                  << "'. Please supply .sharp, .hints, .txt or .rosy files."
                   << std::endl;
         return 1;
     }

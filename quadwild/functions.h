@@ -19,7 +19,9 @@ struct Parameters {
         alpha(0.02),
         scaleFact(1),
         hasFeature(false),
-        hasField(false)
+        hasField(false),
+        hintGain(1),
+        hintRadius(3)
     {
 
     }
@@ -30,6 +32,9 @@ struct Parameters {
     float scaleFact;
     bool hasFeature;
     bool hasField;
+    std::string hintsFile;   // optional soft 4-RoSy hints, see components/field_computation/hints.h
+    float hintGain;
+    float hintRadius;        // in average edge lengths (after remeshing)
 };
 
 void remeshAndField(

@@ -18,6 +18,9 @@ inline void remeshAndField(
     BPar.sharp_feature_thr=parameters.sharpAngle;
     BPar.surf_dist_check=true;
     BPar.UpdateSharp=(!parameters.hasFeature);
+    BPar.hints_file=parameters.hintsFile;
+    BPar.hint_gain=parameters.hintGain;
+    BPar.hint_radius=parameters.hintRadius;
 
     typename vcg::tri::FieldSmoother<FieldTriMesh>::SmoothParam FieldParam;
     FieldParam.alpha_curv=0.3;
@@ -246,6 +249,10 @@ inline bool loadConfigFile(const std::string& filename, Parameters& parameters)
     fscanf(f,"alpha %f\n",&parameters.alpha);
 
     fscanf(f,"scaleFact %f\n",&parameters.scaleFact);
+
+    //optional trailing entries (silently skipped when absent)
+    fscanf(f,"hint_gain %f\n",&parameters.hintGain);
+    fscanf(f,"hint_radius %f\n",&parameters.hintRadius);
 
     fclose(f);
 
