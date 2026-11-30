@@ -481,6 +481,10 @@ private:
         //add user soft hints: they join (or override) the curvature soft constraints
         if ((Hints!=NULL)&&(!Hints->empty())&&(SMethod==SMMiq))
         {
+            // libigl nrosy requires 0 <= softAlpha < 1. If this mesh selected
+            // NPoly originally, AutoSetupParam may have left alpha_curv at 0;
+            // hints still need a non-zero soft/smoothness blend.
+            if (alphaSoft<=0 || alphaSoft>=1) alphaSoft=ScalarType(0.3);
             std::vector<int> slot(mesh.face.size(),-1);
             std::vector<int> idx;
             std::vector<CoordType> dirs;
@@ -491,7 +495,7 @@ private:
                 slot[SoftI(i,0)]=(int)idx.size();
                 idx.push_back(SoftI(i,0));
                 dirs.push_back(CoordType(SoftD(i,0),SoftD(i,1),SoftD(i,2)));
-                ws.push_back(alphaSoft*SoftW(i,0));
+                ws.push_back(SoftW(i,0));
             }
             for (size_t i=0;i<Hints->size();i++)
             {
@@ -520,7 +524,8 @@ private:
                 SoftD(i,0)=dirs[i].X();SoftD(i,1)=dirs[i].Y();SoftD(i,2)=dirs[i].Z();
                 SoftW(i)=ws[i];
             }
-            alphaSoft=1;
+            // Keep alphaSoft unchanged: nrosy uses it to blend smoothness
+            // with all soft constraints. Setting it to 1 removes smoothness.
         }
 
         //add some hard constraints if are not present
