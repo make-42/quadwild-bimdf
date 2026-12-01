@@ -1,0 +1,13 @@
+diff --git a/tests/thirdparty/Fuzzer/FuzzerUtilWindows.cpp b/tests/thirdparty/Fuzzer/FuzzerUtilWindows.cpp
+index 64adb7cd1..668226d87 100644
+--- a/tests/thirdparty/Fuzzer/FuzzerUtilWindows.cpp
++++ b/tests/thirdparty/Fuzzer/FuzzerUtilWindows.cpp
+@@ -22,7 +22,7 @@
+ #include <stdio.h>
+ #include <sys/types.h>
+ #include <windows.h>
+-#include <Psapi.h>
++#include <psapi.h>
+ 
+ namespace fuzzer {
+ 

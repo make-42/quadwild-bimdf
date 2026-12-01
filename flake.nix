@@ -51,24 +51,61 @@
           commonTools
           ++ [
             mingw.stdenv.cc
+            pkgs.wineWow64Packages.stable
           ];
 
         shellHook = ''
           export CC=x86_64-w64-mingw32-gcc
           export CXX=x86_64-w64-mingw32-g++
+          root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 
-          cat > mingw-toolchain.cmake <<EOF
+          # Apply a patch to a submodule if not already applied
+          apply_patch() {
+            dir="$root/$1"; patch="$root/patches/$2"
+            [ -f "$patch" ] || return 0
+            if git -C "$dir" apply --reverse --check "$patch" 2>/dev/null; then
+              :  # already applied
+            elif git -C "$dir" apply --check "$patch" 2>/dev/null; then
+              git -C "$dir" apply "$patch" && echo "patched $1"
+            else
+              echo "WARNING: patches/$2 does not apply cleanly to $1"
+            fi
+          }
+          apply_patch libs/CoMISo     comiso-mingw.patch
+          apply_patch libs/json       json-mingw.patch
+          apply_patch libs/timekeeper timekeeper-mingw.patch
+
+          # Undo all patches (to get clean submodules back)
+          unpatch-win() {
+            for p in libs/CoMISo:comiso-mingw.patch libs/json:json-mingw.patch libs/timekeeper:timekeeper-mingw.patch; do
+              git -C "$root/''${p%%:*}" apply --reverse "$root/patches/''${p##*:}" 2>/dev/null
+            done
+          }
+
+          cat > "$root/mingw-toolchain.cmake" <<EOF
           set(CMAKE_SYSTEM_NAME Windows)
           set(CMAKE_C_COMPILER   x86_64-w64-mingw32-gcc)
           set(CMAKE_CXX_COMPILER x86_64-w64-mingw32-g++)
           set(CMAKE_RC_COMPILER  x86_64-w64-mingw32-windres)
+          set(CMAKE_C_FLAGS_INIT   "-DWIN32")
+          set(CMAKE_CXX_FLAGS_INIT "-DWIN32 -Wno-template-body")
+          set(CMAKE_EXE_LINKER_FLAGS_INIT "-static")
           set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
           set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
           set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
           EOF
 
-          echo "QuadWild-BIMDF build environment (Windows cross, mingw-w64)"
-          echo "Compiler: $($CC --version | head -n1)"
+          cmake-win() {
+            cmake -B "$root/build-win" -GNinja \
+              -DCMAKE_TOOLCHAIN_FILE="$root/mingw-toolchain.cmake" \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DSATSUMA_ENABLE_BLOSSOM5=0 \
+              -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF "$@" \
+              && cmake --build "$root/build-win"
+          }
+
+          echo "QuadWild-BIMDF (Windows cross, mingw-w64)"
+          echo "Run: cmake-win    (undo submodule patches: unpatch-win)"
         '';
         # Compile with:
         # cmake -B build-win -GNinja   -DCMAKE_TOOLCHAIN_FILE=mingw-toolchain.cmake   -DCMAKE_BUILD_TYPE=Release   -DSATSUMA_ENABLE_BLOSSOM5=0   -DCMAKE_EXE_LINKER_FLAGS="-static"   -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF   -DCMAKE_C_FLAGS="-DWIN32 -D__STDC_WANT_SECURE_LIB__=0"   -DCMAKE_CXX_FLAGS="-DWIN32 -D__STDC_WANT_SECURE_LIB__=0 -Wno-template-body"

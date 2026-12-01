@@ -1,0 +1,17 @@
+diff --git a/src/libTimekeeper/detail/ClockWindows.hh b/src/libTimekeeper/detail/ClockWindows.hh
+index 5a440da..25a4850 100644
+--- a/src/libTimekeeper/detail/ClockWindows.hh
++++ b/src/libTimekeeper/detail/ClockWindows.hh
+@@ -8,10 +8,10 @@
+ #include <chrono>
+ 
+ #ifdef NOMINMAX
+-#  include <Windows.h>
++#  include <windows.h>
+ #else
+ #  define NOMINMAX
+-#  include <Windows.h>
++#  include <windows.h>
+ #  undef NOMINMAX
+ #endif
+ 
