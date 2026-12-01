@@ -55,7 +55,7 @@
               -DSATSUMA_ENABLE_BLOSSOM5=1 \
               -DCMAKE_SKIP_INSTALL_RULES=ON \
               -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON "$@" \
-              && cmake --build "$root/build"
+              && cmake --build "$root/build" && cp -r config build/Build/bin/
           }
 
           echo "QuadWild-BIMDF (Linux, Blossom V, no Gurobi)"
@@ -116,13 +116,13 @@
             cmake -B "$root/build-win" -GNinja \
               -DCMAKE_TOOLCHAIN_FILE="$root/mingw-toolchain.cmake" \
               -DCMAKE_BUILD_TYPE=Release \
-              -DSATSUMA_ENABLE_BLOSSOM5=1 \
+              -DSATSUMA_ENABLE_BLOSSOM5=0 \
               -DCMAKE_SKIP_INSTALL_RULES=ON \
               -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF "$@" \
-              && cmake --build "$root/build-win"
+              && cmake --build "$root/build-win" && cp -r config build-win/Build/bin/
           }
 
-          echo "QuadWild-BIMDF (Windows cross, mingw-w64, Blossom V, no Gurobi)"
+          echo "QuadWild-BIMDF (Windows cross, mingw-w64, no Blossom V, no Gurobi)"
           echo "Run: cmake-win    (undo submodule patches: unpatch-win)"
         '';
       };
