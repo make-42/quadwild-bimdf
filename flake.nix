@@ -13,6 +13,15 @@
     pkgs = import nixpkgs {inherit system;};
 
     mingw = pkgs.pkgsCross.mingw-msvcrt-x86_64;
+    gmmPatched = pkgs.gmm.overrideAttrs (old: {
+      postPatch =
+        (old.postPatch or "")
+        + ''
+          substituteInPlace include/gmm/gmm_solver_Schwarz_additive.h \
+            --replace-fail "gmm::MUMPS_solve(M.vMloc[i], x, w);" \
+                           'GMM_ASSERT1(false, "MUMPS not available");'
+        '';
+    });
 
     commonTools = with pkgs; [
       gnumake
@@ -21,7 +30,7 @@
       pkg-config
       git
       git-lfs
-      gmm
+      gmmPatched
     ];
   in {
     devShells.${system} = {
@@ -30,7 +39,7 @@
         packages =
           commonTools
           ++ (with pkgs; [
-            gcc13
+            gcc
             binutils
             gdb
           ]);
@@ -38,10 +47,19 @@
         shellHook = ''
           export CC=${pkgs.gcc13}/bin/gcc
           export CXX=${pkgs.gcc13}/bin/g++
+          root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 
-          echo "QuadWild-BIMDF build environment (Linux)"
-          echo "Compiler: $(gcc --version | head -n1)"
-          echo "CMake: $(cmake --version | head -n1)"
+          cmake-linux() {
+            cmake -B "$root/build" -GNinja \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DSATSUMA_ENABLE_BLOSSOM5=1 \
+              -DCMAKE_SKIP_INSTALL_RULES=ON \
+              -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON "$@" \
+              && cmake --build "$root/build"
+          }
+
+          echo "QuadWild-BIMDF (Linux, Blossom V, no Gurobi)"
+          echo "Run: cmake-linux"
         '';
       };
 
@@ -98,17 +116,15 @@
             cmake -B "$root/build-win" -GNinja \
               -DCMAKE_TOOLCHAIN_FILE="$root/mingw-toolchain.cmake" \
               -DCMAKE_BUILD_TYPE=Release \
-              -DSATSUMA_ENABLE_BLOSSOM5=0 \
+              -DSATSUMA_ENABLE_BLOSSOM5=1 \
+              -DCMAKE_SKIP_INSTALL_RULES=ON \
               -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF "$@" \
               && cmake --build "$root/build-win"
           }
 
-          echo "QuadWild-BIMDF (Windows cross, mingw-w64)"
+          echo "QuadWild-BIMDF (Windows cross, mingw-w64, Blossom V, no Gurobi)"
           echo "Run: cmake-win    (undo submodule patches: unpatch-win)"
         '';
-        # Compile with:
-        # cmake -B build-win -GNinja   -DCMAKE_TOOLCHAIN_FILE=mingw-toolchain.cmake   -DCMAKE_BUILD_TYPE=Release   -DSATSUMA_ENABLE_BLOSSOM5=0   -DCMAKE_EXE_LINKER_FLAGS="-static"   -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF   -DCMAKE_C_FLAGS="-DWIN32 -D__STDC_WANT_SECURE_LIB__=0"   -DCMAKE_CXX_FLAGS="-DWIN32 -D__STDC_WANT_SECURE_LIB__=0 -Wno-template-body"
-        # cmake --build build-win -- -k 0
       };
     };
   };
