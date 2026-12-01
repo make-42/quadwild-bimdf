@@ -51,7 +51,6 @@
           commonTools
           ++ [
             mingw.stdenv.cc
-            pkgs.wineWow64Packages.stable
           ];
 
         shellHook = ''
