@@ -1,0 +1,21 @@
+diff --git a/vcg/space/index/grid_closest.h b/vcg/space/index/grid_closest.h
+index 0ef5f8609..5646349ab 100644
+--- a/vcg/space/index/grid_closest.h
++++ b/vcg/space/index/grid_closest.h
+@@ -60,7 +60,15 @@ namespace vcg{
+ 
+     ObjPtr winner=NULL;
+     _marker.UnMarkAll();
+-    ScalarType newradius = Si.voxel.Norm();
++    // Start the search box at the query radius when it is smaller than one voxel.
++    // GridClosest only needs faces within _maxDist, and BoxToIBox on that smaller
++    // box covers exactly the cells that can hold them, so the same closest face is
++    // found while testing far fewer faces. With voxel.Norm() the first box spans
++    // ~27 cells even when _maxDist << voxel (e.g. Hausdorff checks with
++    // maxDist = diag/2500), computing redundant point-triangle distances for faces
++    // that are all farther than _maxDist. Queries with _maxDist >= voxel are
++    // unaffected (this reduces to the previous voxel.Norm() start).
++    ScalarType newradius = (Si.voxel.Norm() < _maxDist) ? Si.voxel.Norm() : _maxDist;
+     ScalarType radius;
+     Box3i iboxdone,iboxtodo;
+     CoordType t_res;

@@ -48,6 +48,19 @@
           export CC=${pkgs.gcc13}/bin/gcc
           export CXX=${pkgs.gcc13}/bin/g++
           root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+          # Apply a patch to a submodule if not already applied (idempotent).
+          apply_patch() {
+            dir="$root/$1"; patch="$root/patches/$2"
+            [ -f "$patch" ] || return 0
+            if git -C "$dir" apply --reverse --check "$patch" 2>/dev/null; then
+              :  # already applied
+            elif git -C "$dir" apply --check "$patch" 2>/dev/null; then
+              git -C "$dir" apply "$patch" && echo "patched $1"
+            else
+              echo "WARNING: patches/$2 does not apply cleanly to $1"
+            fi
+          }
+          apply_patch libs/vcglib vcglib-grid-closest.patch
 
           cmake-linux() {
             cmake -B "$root/build" -GNinja \
