@@ -44,3 +44,7 @@ CMakeLists.txt.user
 /build*
 .DS_Store
 /.vs
+
+# Benchmark scratch (inputs/outputs, not source)
+bench_in/
+bench_out/

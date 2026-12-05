@@ -1,5 +1,7 @@
 #include "functions.h"
 #include "trace.h"
+#include "bench_timer.h"
+#include <libTimekeeper/StopWatchPrinting.hh>
 
 inline void remeshAndField(
         FieldTriMesh& trimesh,
@@ -62,6 +64,7 @@ inline void quadrangulate(
         std::vector<int> ilpResult,
         const Parameters& parameters)
 {
+    auto qfp_load_t0 = std::chrono::steady_clock::now();
     //Get base filename
     std::string baseFilename=filename;
     baseFilename.erase(baseFilename.find_last_of("."));
@@ -100,13 +103,16 @@ inline void quadrangulate(
     trimeshFeaturesC = loadFeatureCorners(featureCFilename);
     std::cout<<"Loaded "<<trimeshFeaturesC.size()<<" corner features"<<std::endl;
     loadFeatureCorners(featureCFilename);
+    bench_report("qfp_load", qfp_load_t0);
 
     std::cout<<"Alpha: "<<parameters.alpha<<std::endl;
 
+    auto qfp_setup_t0 = std::chrono::steady_clock::now();
     OrientIfNeeded(trimeshToQuadrangulate,trimeshPartitions,trimeshCorners,trimeshFeatures,trimeshFeaturesC);
 
     //COMPUTE QUADRANGULATION
     QuadRetopology::internal::updateAllMeshAttributes(trimeshToQuadrangulate);
+    bench_report("qfp_setup", qfp_setup_t0);
 
     QuadRetopology::Parameters qParameters;
     float scaleFactor;
@@ -172,14 +178,21 @@ inline void quadrangulate(
     std::cout<<"Edge size: "<<edgeSize<<std::endl;
     const std::vector<double> edgeFactor(trimeshPartitions.size(), edgeSize);
 
-    qfp::quadrangulationFromPatches(trimeshToQuadrangulate, trimeshPartitions, trimeshCorners, edgeFactor, qParameters, fixedChartClusters, quadmesh, quadmeshPartitions, quadmeshCorners, ilpResult);
+    {
+    BenchTimer qfp_compute_timer{"qfp_compute"};
+    auto qfp_result = qfp::quadrangulationFromPatches(trimeshToQuadrangulate, trimeshPartitions, trimeshCorners, edgeFactor, qParameters, fixedChartClusters, quadmesh, quadmeshPartitions, quadmeshCorners, ilpResult);
+    std::cout << "qfp stopwatch:\n" << qfp_result.stopwatch << std::endl;
+    }
 
+    auto qfp_save1_t0 = std::chrono::steady_clock::now();
     //SAVE OUTPUT
     std::string outputFilename = baseFilename;
     outputFilename+=std::string("_quadrangulation")+std::string(".obj");
     vcg::tri::io::ExporterOBJ<PolyMesh>::Save(quadmesh, outputFilename.c_str(),0);
+    bench_report("qfp_save_unsmoothed", qfp_save1_t0);
 
 
+    auto smooth_t0 = std::chrono::steady_clock::now();
     //SMOOTH
     std::vector<size_t> QuadPart(quadmesh.face.size(),0);
     for (size_t i=0;i<quadmeshPartitions.size();i++)
@@ -202,12 +215,15 @@ inline void quadrangulate(
 
     std::cout<<"** SMOOTHING **"<<std::endl;
     MultiCostraintSmooth(quadmesh,trimeshToQuadrangulate,trimeshFeatures,trimeshFeaturesC,TriPart,QuadCornersVect,QuadPart,0.5,edgeSize,30,1);
+    bench_report("result_smooth", smooth_t0);
 
+    auto qfp_save2_t0 = std::chrono::steady_clock::now();
     //SAVE OUTPUT
     std::string smoothOutputFilename = baseFilename;
     smoothOutputFilename+=std::string("_quadrangulation_smooth")+std::string(".obj");
 
     vcg::tri::io::ExporterOBJ<PolyMesh>::Save(quadmesh, smoothOutputFilename.c_str(),0);
+    bench_report("qfp_save_smoothed", qfp_save2_t0);
 }
 
 inline typename TriangleMesh::ScalarType avgEdge(const TriangleMesh& trimesh)

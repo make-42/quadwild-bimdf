@@ -38,6 +38,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include "AutoRemesher.h"
 #include <wrap/io_trimesh/export_field.h>
 #include <iostream>
+#include <chrono>
+#include <iomanip>
 #include <fstream>
 #include <vcg/complex/algorithms/attribute_seam.h>
 #include <vcg/complex/algorithms/crease_cut.h>
@@ -728,10 +730,18 @@ public:
                              typename vcg::tri::FieldSmoother<MeshType>::SmoothParam &FieldParam)
     {
         mesh.UpdateDataStructures();
+        auto _t0 = std::chrono::steady_clock::now();
+        auto _bench = [&](const char* name) {
+            auto _now = std::chrono::steady_clock::now();
+            auto wall = std::chrono::duration_cast<std::chrono::duration<double, std::milli>>(_now - _t0).count();
+            std::cout << "BENCH stage=s1_" << name << " wall_ms=" << std::fixed << std::setprecision(1) << wall << std::endl;
+            _t0 = _now;
+        };
 
         // SELECT SHARP FEATURES
         if (BPar.UpdateSharp)
             MeshPrepocess<MeshType>::InitSharpFeatures(mesh,BPar.sharp_feature_thr,BPar.feature_erode_dilate);
+        _bench("sharp_features");
 
 //        MeshPrepocess<MeshType>::SolveGeometricArtifacts(mesh);
 
@@ -752,7 +762,9 @@ public:
             AutoRemesher<MeshType>::RemeshAdapt(mesh,RemPar);
 
         }
+        _bench("remesh");
         mesh.InitFeatureCoordsTable();
+        _bench("feature_coords");
 
 //        //THEN UPDATE SHARP FEATURES
 //        if (BPar.UpdateSharp)
@@ -761,9 +773,11 @@ public:
 
         //SOLVE POSSIBLE GEOMETRIC ARTIFACTS AFTER REFINEMENT
         MeshPrepocess<MeshType>::SolveGeometricArtifacts(mesh);
+        _bench("geometric_artifacts");
 
         //REFINE THE MESH IF NEEDED TO BE CONSISTENT WHEN COMPUTING FIELD
         MeshPrepocess<MeshType>::RefineIfNeeded(mesh);
+        _bench("refine");
 
 //        //THEN UPDATE SHARP FEATURES
 //        if (BPar.UpdateSharp)
@@ -786,10 +800,12 @@ public:
                 ApplyFieldHints(mesh,hs,FieldParam,(double)BPar.hint_radius);
             }
         }
+        _bench("field_setup");
 
         //THEN SMOOTH THE FIELD
         std::cout << "[fieldComputation] Smooth Field Computation..." << std::endl;
         MeshFieldSmoother<MeshType>::SmoothField(mesh,FieldParam);
+        _bench("field_smooth");
     }
 
     static void SaveAllData(MeshType &tri_mesh,const std::string &pathM)

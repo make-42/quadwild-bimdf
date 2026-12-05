@@ -26,6 +26,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <iomanip>
 #include <clocale>
 
+#include "bench_timer.h"
 #include "functions.h"
 #ifdef _WIN32
 #  include <windows.h>
@@ -35,6 +36,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 int actual_main(int argc, char* argv[])
 {
+    BenchTimer total_timer{"total"};
 #ifdef _WIN32
     // This make crashes very visible - without them, starting the
     // application from cmd.exe or powershell can surprisingly hide
@@ -142,36 +144,48 @@ int actual_main(int argc, char* argv[])
     loadConfigFile(configFile, parameters);
 
 
-    std::cout<<"Loading:"<<meshFilename.c_str()<<std::endl;
-
-    bool allQuad;
-    bool loaded=trimesh.LoadTriMesh(meshFilename,allQuad);
-    trimesh.UpdateDataStructures();
-
-    if (!loaded)
     {
-        std::cout<<"Wrong mesh filename"<<std::endl;
-        exit(0);
+    BenchTimer load_timer{"load"};
+     std::cout<<"Loading:"<<meshFilename.c_str()<<std::endl;
+ 
+     bool allQuad;
+     bool loaded=trimesh.LoadTriMesh(meshFilename,allQuad);
+     trimesh.UpdateDataStructures();
+ 
+     if (!loaded)
+     {
+         std::cout<<"Wrong mesh filename"<<std::endl;
+         exit(0);
+     }
+ 
+     std::cout<<"Loaded "<<trimesh.fn<<" faces and "<<trimesh.vn<<" vertices"<<std::endl;
     }
 
-    std::cout<<"Loaded "<<trimesh.fn<<" faces and "<<trimesh.vn<<" vertices"<<std::endl;
-
-    std::cout<<std::endl<<"--------------------- 1 - Remesh and field ---------------------"<<std::endl;
-    remeshAndField(trimesh, parameters, meshFilename, sharpFilename, fieldFilename);
+    {
+    BenchTimer stage1_timer{"stage1_remesh_field"};
+     std::cout<<std::endl<<"--------------------- 1 - Remesh and field ---------------------"<<std::endl;
+     remeshAndField(trimesh, parameters, meshFilename, sharpFilename, fieldFilename);
+    }
     if (stopAfterStep == 1) {
         return 0;
     }
 
-    std::cout<<std::endl<<"--------------------- 2 - Tracing ---------------------"<<std::endl;
-
-    meshFilenamePrefix += "_rem";
-    trace(meshFilenamePrefix, traceTrimesh);
+    {
+    BenchTimer stage2_timer{"stage2_trace"};
+     std::cout<<std::endl<<"--------------------- 2 - Tracing ---------------------"<<std::endl;
+ 
+     meshFilenamePrefix += "_rem";
+     trace(meshFilenamePrefix, traceTrimesh);
+    }
     if (stopAfterStep == 2) {
         return 0;
     }
 
-    std::cout<<std::endl<<"--------------------- 3 - Quadrangulation ---------------------"<<std::endl;
-    quadrangulate(meshFilenamePrefix + ".obj", trimeshToQuadrangulate, quadmesh, trimeshPartitions, trimeshCorners, trimeshFeatures, trimeshFeaturesC, quadmeshPartitions, quadmeshCorners, ilpResult, parameters);
+    {
+    BenchTimer stage3_timer{"stage3_quadrangulate"};
+     std::cout<<std::endl<<"--------------------- 3 - Quadrangulation ---------------------"<<std::endl;
+     quadrangulate(meshFilenamePrefix + ".obj", trimeshToQuadrangulate, quadmesh, trimeshPartitions, trimeshCorners, trimeshFeatures, trimeshFeaturesC, quadmeshPartitions, quadmeshCorners, ilpResult, parameters);
+    }
     return 0;
 }
 
